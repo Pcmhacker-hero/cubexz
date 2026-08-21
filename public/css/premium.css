@@ -415,3 +415,24 @@ body::after {
   overflow-wrap: anywhere;
   z-index: 5;
 }
+
+/* Keep the 4 phase pills on one row on small screens */
+@media (max-width: 520px) {
+  #step-indicators {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+  }
+  #step-indicators > * {
+    flex: 0 0 auto;
+  }
+  #step-indicators .step-circle,
+  #step-indicators [class*="circle"] {
+    width: 40px;
+    height: 40px;
+    font-size: 0.8rem;
+  }
+  #step-indicators [class*="label"] {
+    font-size: 0.6rem;
+    letter-spacing: 0.04em;
+  }
+}
