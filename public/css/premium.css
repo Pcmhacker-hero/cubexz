@@ -393,3 +393,25 @@ body::after {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Camera failure notice inside the webcam frame — wraps on every screen size */
+#webcam-container { position: relative; }
+#webcam-container .cx-scan-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 1.25rem;
+  box-sizing: border-box;
+  font-size: clamp(0.8rem, 3.2vw, 0.95rem);
+  line-height: 1.5;
+  font-weight: 600;
+  color: #ffb4ab;
+  background: rgba(6, 9, 16, 0.82);
+  backdrop-filter: blur(6px);
+  border-radius: inherit;
+  overflow-wrap: anywhere;
+  z-index: 5;
+}
