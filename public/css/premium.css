@@ -1,0 +1,345 @@
+/* ============================================================
+   CUBEX — Premium industrial UI layer (overrides styles.css)
+   Graphite glass + electric blue / amber accents, soft 3D depth
+   ============================================================ */
+
+:root {
+  --bg-primary: #06080d;
+  --bg-secondary: #0b0f16;
+  --text-primary: #eef2f7;
+  --text-secondary: rgba(233, 240, 250, 0.62);
+  --text-tertiary: rgba(233, 240, 250, 0.34);
+
+  --accent-solid: #2f9dff;
+  --accent-2: #f5a524;
+  --accent-gradient: linear-gradient(135deg, #1d7fe6 0%, #2f9dff 45%, #56e0ff 100%);
+  --accent-glow: 0 0 0 1px rgba(47, 157, 255, 0.35), 0 12px 34px -12px rgba(47, 157, 255, 0.55);
+
+  --glass-bg: rgba(255, 255, 255, 0.035);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-blur: 28px;
+
+  --bevel: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+  --lift-1: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 20px -10px rgba(0, 0, 0, 0.7);
+  --lift-2: 0 2px 4px rgba(0, 0, 0, 0.5), 0 26px 60px -24px rgba(0, 0, 0, 0.85);
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 26px;
+}
+
+body {
+  background:
+    radial-gradient(1100px 700px at 12% -10%, rgba(47, 157, 255, 0.16), transparent 60%),
+    radial-gradient(900px 600px at 92% 8%, rgba(86, 224, 255, 0.10), transparent 55%),
+    radial-gradient(800px 700px at 60% 110%, rgba(245, 165, 36, 0.09), transparent 60%),
+    var(--bg-primary);
+  letter-spacing: -0.005em;
+}
+
+/* fine engineering grid, gives the page a product feel */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, #000 20%, transparent 85%);
+}
+
+#app {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 34px 22px 72px;
+}
+
+/* ——— Header ——— */
+#app-header {
+  position: relative;
+  padding: 34px 28px 26px;
+  border-radius: var(--radius-xl);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015)),
+    rgba(10, 14, 21, 0.7);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--lift-2), var(--bevel);
+  backdrop-filter: blur(var(--glass-blur));
+  margin-bottom: 30px;
+  overflow: hidden;
+}
+#app-header::before {
+  content: "";
+  position: absolute;
+  inset: -40% 30% auto;
+  height: 220px;
+  background: radial-gradient(ellipse at center, rgba(47, 157, 255, 0.28), transparent 70%);
+  filter: blur(30px);
+  pointer-events: none;
+}
+
+#app-title {
+  font-size: clamp(2rem, 4.6vw, 3.35rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  text-align: center;
+  background: linear-gradient(180deg, #ffffff 0%, #b9c9dc 78%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+}
+
+/* ——— Stepper ——— */
+#step-indicators {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px 9px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01));
+  box-shadow: var(--bevel);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.step .step-number {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: var(--bevel);
+}
+.step .step-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+.step.active,
+.step.completed {
+  border-color: rgba(47, 157, 255, 0.5);
+  transform: translateY(-2px);
+  box-shadow: var(--accent-glow), var(--bevel);
+}
+.step.active .step-number,
+.step.completed .step-number {
+  background: var(--accent-gradient);
+  color: #04121f;
+}
+.step.active .step-label,
+.step.completed .step-label { color: var(--text-primary); }
+.step-connector {
+  width: 42px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+}
+.step-connector.active { background: var(--accent-gradient); box-shadow: 0 0 14px rgba(47, 157, 255, 0.5); }
+
+/* ——— Panels ——— */
+.phase { animation: cx-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes cx-rise {
+  from { opacity: 0; transform: translateY(14px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+
+#scan-left,
+#scan-right,
+#phase-verify,
+#phase-solve .solve-content,
+#solution-panel,
+.glass-card {
+  border-radius: var(--radius-xl) !important;
+  border: 1px solid var(--glass-border) !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.012)),
+    rgba(9, 13, 20, 0.72) !important;
+  box-shadow: var(--lift-2), var(--bevel) !important;
+  backdrop-filter: blur(var(--glass-blur));
+}
+
+#phase-verify,
+#phase-solve .solve-content { padding: 34px 28px !important; }
+
+#phase-verify h2,
+#scan-right h3,
+#solution-panel h3 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ——— Webcam stage ——— */
+#webcam-container {
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--lift-2), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  position: relative;
+}
+#webcam-container::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 35%);
+}
+
+#scan-instruction {
+  border-radius: var(--radius-md);
+  background: rgba(47, 157, 255, 0.08);
+  border: 1px solid rgba(47, 157, 255, 0.22);
+  padding: 12px 14px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+/* ——— Buttons: glossy, tactile ——— */
+.btn {
+  border-radius: 12px !important;
+  font-weight: 650;
+  letter-spacing: 0.005em;
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--lift-1), var(--bevel);
+  transition: transform 0.16s ease, box-shadow 0.22s ease, filter 0.22s ease;
+}
+.btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.06); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
+.btn:disabled { opacity: 0.4; box-shadow: none; }
+
+.btn-primary {
+  background: var(--accent-gradient) !important;
+  color: #041420 !important;
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: var(--accent-glow), var(--bevel);
+}
+.btn-secondary {
+  background: linear-gradient(180deg, rgba(245, 165, 36, 0.95), rgba(214, 133, 12, 0.95)) !important;
+  color: #1a1204 !important;
+}
+.btn-ghost {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015)) !important;
+  color: var(--text-secondary) !important;
+}
+.btn-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px !important;
+  display: grid;
+  place-items: center;
+}
+.btn-play {
+  background: var(--accent-gradient) !important;
+  color: #041420 !important;
+  box-shadow: var(--accent-glow), var(--bevel);
+}
+
+/* ——— Stickers: beveled, 3D ——— */
+.mini-sticker,
+.net-sticker,
+.palette-color {
+  border-radius: 7px !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.4),
+    0 3px 6px rgba(0, 0, 0, 0.45) !important;
+  border: 1px solid rgba(0, 0, 0, 0.35) !important;
+}
+.net-sticker { transition: transform 0.14s ease, filter 0.2s ease; }
+.net-sticker:hover { transform: translateY(-3px) scale(1.06); z-index: 3; filter: brightness(1.12); }
+
+.net-face,
+.face-mini-grid {
+  border-radius: 12px;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: var(--bevel), 0 12px 26px -16px rgba(0, 0, 0, 0.9);
+}
+
+#cube-net-container {
+  perspective: 1400px;
+  padding: 10px 0 4px;
+}
+#cube-net-container > .net-face { transform: rotateX(6deg); transform-style: preserve-3d; }
+
+.palette-color { width: 42px !important; height: 42px !important; cursor: pointer; transition: transform 0.16s ease; }
+.palette-color:hover { transform: translateY(-3px) scale(1.07); }
+.palette-color.selected {
+  outline: 2px solid var(--accent-solid);
+  outline-offset: 3px;
+  transform: translateY(-3px) scale(1.08);
+}
+
+.face-preview {
+  border-radius: var(--radius-md) !important;
+  border: 1px solid var(--glass-border) !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.01)) !important;
+  box-shadow: var(--lift-1), var(--bevel);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.face-preview:hover { transform: translateY(-3px); }
+.face-preview.scanned { border-color: rgba(52, 199, 89, 0.45) !important; }
+
+/* ——— Solve phase ——— */
+#solve-progress-container {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: var(--bevel);
+  overflow: hidden;
+}
+#solve-progress-bar {
+  background: var(--accent-gradient);
+  box-shadow: 0 0 18px rgba(47, 157, 255, 0.6);
+}
+#solve-status { font-weight: 600; letter-spacing: -0.01em; }
+
+/* ——— Animate phase ——— */
+#cube-3d-container {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--glass-border);
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 15%, rgba(47, 157, 255, 0.14), transparent 65%),
+    rgba(7, 11, 17, 0.85);
+  box-shadow: var(--lift-2), var(--bevel);
+  overflow: hidden;
+}
+#move-list .move-chip,
+#move-list > * {
+  border-radius: 10px;
+}
+#move-list .move-chip.current,
+#move-list .current {
+  background: var(--accent-gradient) !important;
+  color: #041420 !important;
+  box-shadow: var(--accent-glow);
+}
+#move-counter {
+  font-family: var(--font-mono);
+  color: var(--accent-solid);
+  letter-spacing: 0.04em;
+}
+#speed-slider { accent-color: var(--accent-solid); }
+
+/* ——— Footer note ——— */
+#cx-footer {
+  margin-top: 34px;
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+}
