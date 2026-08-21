@@ -67,6 +67,14 @@ export class SolutionAnimator {
 
         /** @private */
         this._cancelPlay = false;
+
+        /** @private Guards against overlapping turns from rapid taps. */
+        this._busy = false;
+
+        /** @private Touch devices get slightly snappier turn timing. */
+        this._isTouch = typeof window !== 'undefined'
+            && window.matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -131,34 +139,53 @@ export class SolutionAnimator {
     // ─────────────────────────────────────────────────────────────
 
     /**
+     * Base duration of a single move, in ms, before the speed multiplier.
+     * Slightly shorter on touch devices, where turns read as snappier.
+     * @private
+     */
+    get _baseDuration() {
+        return this._isTouch ? 300 : 360;
+    }
+
+    /**
      * Advance one move forward with animation.
-     * No-op if already at the last move.
+     * No-op if already at the last move, or while a turn is still running.
      *
      * @returns {Promise<void>}
      */
     async next() {
+        if (this._busy) return;
         if (this._currentIndex >= this.moves.length - 1) return;
-        this._currentIndex++;
-        const move = this.moves[this._currentIndex];
-        const duration = 400 / this._speed;
-        await this.cube3d.animateMove(move, duration);
-        this._notify();
+        this._busy = true;
+        try {
+            this._currentIndex++;
+            const move = this.moves[this._currentIndex];
+            await this.cube3d.animateMove(move, this._baseDuration / this._speed);
+            this._notify();
+        } finally {
+            this._busy = false;
+        }
     }
 
     /**
      * Go back one move by animating the inverse of the current move.
-     * No-op if already at the initial state.
+     * No-op if already at the initial state, or while a turn is still running.
      *
      * @returns {Promise<void>}
      */
     async prev() {
+        if (this._busy) return;
         if (this._currentIndex < 0) return;
-        const move = this.moves[this._currentIndex];
-        const inverseMove = this._invertMove(move);
-        this._currentIndex--;
-        const duration = 400 / this._speed;
-        await this.cube3d.animateMove(inverseMove, duration);
-        this._notify();
+        this._busy = true;
+        try {
+            const move = this.moves[this._currentIndex];
+            const inverseMove = this._invertMove(move);
+            this._currentIndex--;
+            await this.cube3d.animateMove(inverseMove, this._baseDuration / this._speed);
+            this._notify();
+        } finally {
+            this._busy = false;
+        }
     }
 
     /**
@@ -174,17 +201,17 @@ export class SolutionAnimator {
     }
 
     /**
-     * Jump to the end state by rapidly replaying all moves.
-     * Uses a very short animation duration per move for visual feedback.
+     * Jump straight to the end state.
+     * Applies all remaining moves without animation so it stays instant even
+     * on long solutions and slow devices.
      *
      * @returns {Promise<void>}
      */
     async goToEnd() {
         this.pause();
-        // Reset to initial state then replay all moves quickly
         this.cube3d.setState(this.initialState);
         for (let i = 0; i < this.moves.length; i++) {
-            await this.cube3d.animateMove(this.moves[i], 50);
+            await this.cube3d.animateMove(this.moves[i], 0);
         }
         this._currentIndex = this.moves.length - 1;
         this._notify();
@@ -208,11 +235,13 @@ export class SolutionAnimator {
 
         while (this._currentIndex < this.moves.length - 1 && !this._cancelPlay) {
             await this.next();
-            // Brief inter-move pause, scaled by speed
+            // Very short inter-move beat so turns read as one flowing sequence
+            // instead of stop-start steps.
             if (!this._cancelPlay) {
-                await new Promise(r => setTimeout(r, 100 / this._speed));
+                await new Promise(r => setTimeout(r, 45 / this._speed));
             }
         }
+
 
         this._isPlaying = false;
         this._cancelPlay = false;

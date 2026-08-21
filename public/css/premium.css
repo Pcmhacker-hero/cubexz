@@ -352,3 +352,44 @@ body::after {
 #solution-panel { padding: 26px 22px !important; }
 #cube-3d-container { min-height: 480px; }
 .net-sticker:hover { transform: translateY(-2px) scale(1.04); }
+
+/* ── 3D viewer: responsive sizing + smooth touch handling ───────── */
+#cube-3d-container {
+  /* The canvas owns all touch gestures — no scroll/zoom fighting the orbit. */
+  touch-action: none;
+  contain: paint;
+  will-change: transform;
+}
+#cube-3d-container canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  touch-action: none;
+}
+
+@media (max-width: 768px) {
+  /* Viewport-relative height keeps the cube fully visible on phones
+     without the mobile browser chrome clipping it. */
+  #cube-3d-container {
+    min-height: 0;
+    height: min(58vh, 58svh);
+  }
+  /* Comfortable tap targets for playback controls */
+  #playback-controls button,
+  .playback-controls button {
+    min-width: 46px;
+    min-height: 46px;
+  }
+  #speed-slider {
+    height: 28px;
+  }
+}
+
+/* Respect reduced-motion: kill decorative transitions around the viewer */
+@media (prefers-reduced-motion: reduce) {
+  #cube-3d-container,
+  #cube-3d-container * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
