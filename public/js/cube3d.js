@@ -159,13 +159,29 @@ export class Cube3D {
         this.camera.position.set(5, 4, 5);
         this.camera.lookAt(0, 0, 0);
 
+        // ── Device profile ───────────────────────────────────────
+        const dpr = window.devicePixelRatio || 1;
+        /** @private Coarse pointer / small screen → mobile profile. */
+        this._isMobile = window.matchMedia('(max-width: 768px), (pointer: coarse)').matches;
+        /** @private Honour OS-level reduced motion. */
+        this._reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
         // ── Renderer ─────────────────────────────────────────────
         /** @type {THREE.WebGLRenderer} */
-        this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        this.renderer.setPixelRatio(window.devicePixelRatio);
+        this.renderer = new THREE.WebGLRenderer({
+            // High-DPI screens don't benefit visually from MSAA, but it costs a lot.
+            antialias: dpr < 1.5,
+            alpha: true,
+            powerPreference: 'high-performance',
+            stencil: false,
+            depth: true,
+        });
+        this.renderer.setPixelRatio(Math.min(dpr, this._isMobile ? 1.75 : 2));
         this.renderer.setSize(container.clientWidth, container.clientHeight);
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.2;
+        this.renderer.domElement.style.touchAction = 'none';
+        this.renderer.domElement.style.display = 'block';
         container.appendChild(this.renderer.domElement);
 
         // ── Lighting ─────────────────────────────────────────────
@@ -184,11 +200,17 @@ export class Cube3D {
         /** @type {OrbitControls} */
         this.controls = new OrbitControls(this.camera, this.renderer.domElement);
         this.controls.enableDamping = true;
-        this.controls.dampingFactor = 0.12;
+        this.controls.dampingFactor = this._isMobile ? 0.18 : 0.12;
+        this.controls.rotateSpeed = this._isMobile ? 0.75 : 1;
+        this.controls.zoomSpeed = this._isMobile ? 0.6 : 1;
         this.controls.autoRotate = false;
         this.controls.minDistance = 5;
         this.controls.maxDistance = 15;
         this.controls.enablePan = false;
+        // One finger orbits, two fingers pinch-zoom (no accidental panning).
+        this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+        this.controls.addEventListener('change', () => this.requestRender());
+
 
         // ── Cubies ───────────────────────────────────────────────
         /**
@@ -205,18 +227,51 @@ export class Cube3D {
         /** Whether an animation is currently in-flight. */
         this._animating = false;
 
+        /**
+         * Active slice rotation, driven by the single shared render loop.
+         * @type {null|{pivot: THREE.Group, axisVec: THREE.Vector3, angle: number, duration: number, start: number, affected: Array<object>, resolve: Function}}
+         * @private
+         */
+        this._activeMove = null;
+
         this._buildCube();
 
-        // ── Animation loop ───────────────────────────────────────
+        // ── Render loop (on-demand) ──────────────────────────────
         /** @type {number|null} */
         this._rafId = null;
+        /** @private Render only when something actually changed. */
+        this._needsRender = true;
+        /** @private Skip work entirely when off-screen or tab hidden. */
+        this._visible = true;
         this._animate = this._animate.bind(this);
-        this._animate();
+        this._rafId = requestAnimationFrame(this._animate);
 
-        // ── Resize observer ──────────────────────────────────────
+        // ── Resize observer (throttled to one render frame) ──────
         /** @type {ResizeObserver} */
-        this._resizeObserver = new ResizeObserver(() => this.resize());
+        this._resizeObserver = new ResizeObserver(() => {
+            if (this._resizePending) return;
+            this._resizePending = true;
+            requestAnimationFrame(() => {
+                this._resizePending = false;
+                this.resize();
+            });
+        });
         this._resizeObserver.observe(container);
+
+        // ── Pause rendering when scrolled out of view ────────────
+        /** @type {IntersectionObserver} */
+        this._intersectionObserver = new IntersectionObserver((entries) => {
+            this._visible = entries.some(e => e.isIntersecting);
+            if (this._visible) this.requestRender();
+        }, { threshold: 0 });
+        this._intersectionObserver.observe(container);
+
+        /** @private */
+        this._onVisibilityChange = () => {
+            if (!document.hidden) this.requestRender();
+        };
+        document.addEventListener('visibilitychange', this._onVisibilityChange);
+
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -228,7 +283,23 @@ export class Cube3D {
      * @private
      */
     _buildCube() {
-        const geometry = new RoundedBoxGeometry(0.93, 0.93, 0.93, 4, 0.06);
+        // Fewer bevel segments on mobile: same silhouette, far fewer triangles.
+        const segments = this._isMobile ? 2 : 4;
+        const geometry = new RoundedBoxGeometry(0.93, 0.93, 0.93, segments, 0.06);
+        /** @private Shared cubie geometry (disposed once). */
+        this._cubieGeometry = geometry;
+
+        // One edge geometry + material shared by all 26 cubies (was 26 of each).
+        const edgeGeometry = new THREE.EdgesGeometry(geometry, 15);
+        const edgeMaterial = new THREE.LineBasicMaterial({
+            color: 0x000000,
+            transparent: true,
+            opacity: 0.6,
+        });
+        /** @private */
+        this._edgeGeometry = edgeGeometry;
+        /** @private */
+        this._edgeMaterial = edgeMaterial;
 
         for (let x = -1; x <= 1; x++) {
             for (let y = -1; y <= 1; y++) {
@@ -239,16 +310,10 @@ export class Cube3D {
                     const materials = this._buildCubieMaterials(x, y, z);
                     const mesh = new THREE.Mesh(geometry, materials);
                     mesh.position.set(x, y, z);
+                    mesh.frustumCulled = false;
 
-                    // Thin black edge lines for a premium frame look
-                    const edgeGeometry = new THREE.EdgesGeometry(geometry, 15);
-                    const edgeMaterial = new THREE.LineBasicMaterial({
-                        color: 0x000000,
-                        linewidth: 1,
-                        transparent: true,
-                        opacity: 0.6,
-                    });
                     const edges = new THREE.LineSegments(edgeGeometry, edgeMaterial);
+                    edges.frustumCulled = false;
                     mesh.add(edges);
 
                     this.scene.add(mesh);
@@ -257,6 +322,7 @@ export class Cube3D {
             }
         }
     }
+
 
     /**
      * Create the 6 materials for a cubie at the given grid position.
@@ -338,7 +404,10 @@ export class Cube3D {
             cubie.materials[matIdx].color.setHex(color);
             cubie.materials[matIdx].needsUpdate = true;
         }
+
+        this.requestRender();
     }
+
 
     /**
      * Reset all cubies to their original grid positions and clear rotations.
@@ -389,7 +458,7 @@ export class Cube3D {
      * @returns {Promise<void>} Resolves when the animation completes.
      */
     animateMove(move, duration = 400) {
-        return new Promise((resolve, reject) => {
+        return new Promise((resolve) => {
             // Parse move string
             const face = move[0];
             const modifier = move.substring(1); // '', "'", or '2'
@@ -418,8 +487,12 @@ export class Cube3D {
                 return;
             }
 
+            // Finish any in-flight move instantly so moves never overlap.
+            if (this._activeMove) this._finishMove();
+
             // Create a temporary pivot group
             const pivot = new THREE.Group();
+            pivot.matrixAutoUpdate = true;
             this.scene.add(pivot);
 
             // Reparent affected cubie meshes into the pivot
@@ -427,55 +500,73 @@ export class Cube3D {
                 pivot.attach(cubie.mesh);
             }
 
-            // Animate
-            const startTime = performance.now();
             const axisVec = new THREE.Vector3(
                 axis === 'x' ? 1 : 0,
                 axis === 'y' ? 1 : 0,
                 axis === 'z' ? 1 : 0,
             );
 
-            const step = (now) => {
-                const elapsed = now - startTime;
-                const rawT = Math.min(elapsed / duration, 1);
-                const t = easeInOutCubic(rawT);
+            // Reduced motion / off-screen → no interpolation, just apply the move.
+            const effectiveDuration = (this._reducedMotion || !this._visible || document.hidden)
+                ? 0
+                : Math.max(0, duration);
 
-                // Set pivot rotation
-                pivot.setRotationFromAxisAngle(axisVec, angle * t);
-
-                if (rawT < 1) {
-                    requestAnimationFrame(step);
-                } else {
-                    // Snap to exact final rotation
-                    pivot.setRotationFromAxisAngle(axisVec, angle);
-                    pivot.updateMatrixWorld(true);
-
-                    // Re-parent cubies back to the scene with world transforms baked in
-                    for (const cubie of affected) {
-                        this.scene.attach(cubie.mesh);
-
-                        // Update tracked position (round to prevent drift)
-                        cubie.position.x = Math.round(cubie.mesh.position.x);
-                        cubie.position.y = Math.round(cubie.mesh.position.y);
-                        cubie.position.z = Math.round(cubie.mesh.position.z);
-
-                        // Snap mesh position to the rounded integer grid
-                        cubie.mesh.position.set(
-                            cubie.position.x,
-                            cubie.position.y,
-                            cubie.position.z,
-                        );
-                    }
-
-                    // Cleanup pivot
-                    this.scene.remove(pivot);
-
-                    resolve();
-                }
+            this._activeMove = {
+                pivot,
+                axisVec,
+                angle,
+                duration: effectiveDuration,
+                start: performance.now(),
+                affected,
+                resolve,
             };
+            this._animating = true;
 
-            requestAnimationFrame(step);
+            if (effectiveDuration === 0) {
+                this._finishMove();
+                return;
+            }
+
+            this.requestRender();
         });
+    }
+
+    /**
+     * Bake the active move's final transform back into the scene graph.
+     * @private
+     */
+    _finishMove() {
+        const active = this._activeMove;
+        if (!active) return;
+        this._activeMove = null;
+        this._animating = false;
+
+        const { pivot, axisVec, angle, affected, resolve } = active;
+
+        // Snap to exact final rotation
+        pivot.setRotationFromAxisAngle(axisVec, angle);
+        pivot.updateMatrixWorld(true);
+
+        // Re-parent cubies back to the scene with world transforms baked in
+        for (const cubie of affected) {
+            this.scene.attach(cubie.mesh);
+
+            // Update tracked position (round to prevent drift)
+            cubie.position.x = Math.round(cubie.mesh.position.x);
+            cubie.position.y = Math.round(cubie.mesh.position.y);
+            cubie.position.z = Math.round(cubie.mesh.position.z);
+
+            // Snap mesh position to the rounded integer grid
+            cubie.mesh.position.set(
+                cubie.position.x,
+                cubie.position.y,
+                cubie.position.z,
+            );
+        }
+
+        this.scene.remove(pivot);
+        this.requestRender();
+        resolve();
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -483,13 +574,49 @@ export class Cube3D {
     // ─────────────────────────────────────────────────────────────
 
     /**
-     * Main render loop (called via requestAnimationFrame).
+     * Request a single render on the next frame.
+     * Cheap to call repeatedly — renders are coalesced per frame.
+     */
+    requestRender() {
+        this._needsRender = true;
+    }
+
+    /**
+     * Main render loop. Runs continuously but only touches the GPU when the
+     * scene actually changed (an animating move, camera damping, or an
+     * explicit requestRender), and idles entirely when hidden/off-screen.
      * @private
      */
     _animate() {
         this._rafId = requestAnimationFrame(this._animate);
-        this.controls.update();
-        this.renderer.render(this.scene, this.camera);
+
+        if (!this._visible || document.hidden) {
+            // Off-screen or backgrounded: don't burn GPU time, but never stall
+            // a pending turn — apply it instantly so playback keeps progressing.
+            if (this._activeMove) this._finishMove();
+            return;
+        }
+
+
+        // Advance the active slice rotation.
+        if (this._activeMove) {
+            const active = this._activeMove;
+            const rawT = Math.min((performance.now() - active.start) / active.duration, 1);
+            if (rawT >= 1) {
+                this._finishMove();
+            } else {
+                active.pivot.setRotationFromAxisAngle(active.axisVec, active.angle * easeInOutCubic(rawT));
+                this._needsRender = true;
+            }
+        }
+
+        // controls.update() returns true while damping is still settling.
+        if (this.controls.update()) this._needsRender = true;
+
+        if (this._needsRender) {
+            this._needsRender = false;
+            this.renderer.render(this.scene, this.camera);
+        }
     }
 
     /**
@@ -500,10 +627,19 @@ export class Cube3D {
         const h = this.container.clientHeight;
         if (w === 0 || h === 0) return;
 
+        const dpr = window.devicePixelRatio || 1;
+        this.renderer.setPixelRatio(Math.min(dpr, this._isMobile ? 1.75 : 2));
         this.camera.aspect = w / h;
+        // Pull the camera back a touch on narrow/portrait viewports so the
+        // whole cube stays in frame without the user pinching out.
+        this.camera.fov = w / h < 1 ? 58 : 45;
         this.camera.updateProjectionMatrix();
-        this.renderer.setSize(w, h);
+        this.renderer.setSize(w, h, false);
+        this.renderer.domElement.style.width = '100%';
+        this.renderer.domElement.style.height = '100%';
+        this.requestRender();
     }
+
 
     // ─────────────────────────────────────────────────────────────
     // Cleanup
@@ -520,32 +656,37 @@ export class Cube3D {
             this._rafId = null;
         }
 
-        // Remove resize observer
+        // Remove observers / listeners
         if (this._resizeObserver) {
             this._resizeObserver.disconnect();
             this._resizeObserver = null;
         }
+        if (this._intersectionObserver) {
+            this._intersectionObserver.disconnect();
+            this._intersectionObserver = null;
+        }
+        if (this._onVisibilityChange) {
+            document.removeEventListener('visibilitychange', this._onVisibilityChange);
+            this._onVisibilityChange = null;
+        }
+        this._activeMove = null;
 
         // Dispose controls
         this.controls.dispose();
 
-        // Dispose cubies
+        // Dispose cubies (geometry and edge resources are shared, freed below)
         for (const cubie of this.cubies) {
-            // Dispose each material
             for (const mat of cubie.materials) {
                 mat.dispose();
             }
-            // Dispose edge geometry / material
-            if (cubie.mesh.children.length > 0) {
-                for (const child of cubie.mesh.children) {
-                    if (child.geometry) child.geometry.dispose();
-                    if (child.material) child.material.dispose();
-                }
-            }
-            cubie.mesh.geometry.dispose();
             this.scene.remove(cubie.mesh);
         }
         this.cubies.length = 0;
+
+        this._cubieGeometry?.dispose();
+        this._edgeGeometry?.dispose();
+        this._edgeMaterial?.dispose();
+
 
         // Dispose renderer
         this.renderer.dispose();
