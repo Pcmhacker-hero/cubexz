@@ -256,17 +256,24 @@ class App {
     }
 
     showScanError(msg) {
-        // Show error on the scan overlay
-        const canvas = this.dom.scanOverlay;
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = 'rgba(0,0,0,0.7)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#ff4444';
-        ctx.font = '16px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(msg, canvas.width / 2, canvas.height / 2);
+        // Render a wrapped, responsive DOM overlay instead of canvas text
+        const container = document.getElementById('webcam-container');
+        if (!container) return;
+        let el = container.querySelector('.cx-scan-error');
+        if (!el) {
+            el = document.createElement('div');
+            el.className = 'cx-scan-error';
+            container.appendChild(el);
+        }
+        el.textContent = msg;
+        if (this.dom.btnCapture) this.dom.btnCapture.disabled = true;
     }
+
+    clearScanError() {
+        const el = document.querySelector('#webcam-container .cx-scan-error');
+        if (el) el.remove();
+    }
+
 
     captureCurrentFace() {
         const colors = this._lastDetectedColors;
