@@ -590,7 +590,13 @@ export class Cube3D {
     _animate() {
         this._rafId = requestAnimationFrame(this._animate);
 
-        if (!this._visible || document.hidden) return;
+        if (!this._visible || document.hidden) {
+            // Off-screen or backgrounded: don't burn GPU time, but never stall
+            // a pending turn — apply it instantly so playback keeps progressing.
+            if (this._activeMove) this._finishMove();
+            return;
+        }
+
 
         // Advance the active slice rotation.
         if (this._activeMove) {
